@@ -1,0 +1,31 @@
+# SIMULATED production release with a human approval gate.
+# The 'production' environment is configured with required reviewers, so this
+# job pauses until someone approves it in the Actions UI.
+name: Release to production (simulated)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci && npm run lint && npm run typecheck && npm test && npm run build
+
+  deploy-production:
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Deploy (simulated)
+        run: echo "Approved. Would run 'serverless deploy --stage prod' for $GITHUB_SHA"
+      - name: Production health check (simulated)
+        run: echo "Would curl the production /health endpoint here"

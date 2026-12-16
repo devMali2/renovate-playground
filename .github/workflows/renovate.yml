@@ -1,0 +1,43 @@
+name: Renovate
+
+on:
+  schedule:
+    - cron: '0 */2 * * *' # every 2 hours (playground); use daily/weekly for org repos
+  workflow_dispatch:
+    inputs:
+      dryRun:
+        description: 'Dry run (no branches or PRs are created)'
+        type: choice
+        options: ['false', 'full']
+        default: 'false'
+      logLevel:
+        description: 'Log level'
+        type: choice
+        options: ['info', 'debug']
+        default: 'info'
+
+# Only one Renovate run at a time
+concurrency:
+  group: renovate
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Run Renovate (self-hosted, open source)
+        uses: renovatebot/github-action@v48.0.3
+        with:
+          # Must be a PAT or GitHub App token. The built-in GITHUB_TOKEN does NOT
+          # trigger CI on the PRs it creates, so Renovate PRs would never be validated.
+          token: ${{ secrets.RENOVATE_TOKEN }}
+        env:
+          RENOVATE_REPOSITORIES: ${{ github.repository }}
+          RENOVATE_ONBOARDING: 'false'
+          RENOVATE_REQUIRE_CONFIG: 'required'
+          RENOVATE_DRY_RUN: ${{ inputs.dryRun == 'full' && 'full' || '' }}
+          LOG_LEVEL: ${{ inputs.logLevel || 'info' }}

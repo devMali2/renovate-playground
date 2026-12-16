@@ -1,0 +1,49 @@
+# SIMULATED development deployment + API health check.
+# In the org this would be the existing Serverless deploy; here we prove the chain:
+# merge to main -> deploy (dummy) -> health check against the running service.
+name: Deploy to development (simulated)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: development
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Deploy (simulated)
+        run: echo "Would run 'serverless deploy --stage dev' here for commit $GITHUB_SHA"
+
+  health-check:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci && npm run build
+      - name: Start service
+        run: PORT=3000 nohup npm start > server.log 2>&1 &
+      - name: API health check
+        run: |
+          for i in $(seq 1 15); do
+            if curl -fsS http://localhost:3000/health; then echo; echo "Health check passed"; exit 0; fi
+            sleep 2
+          done
+          echo "Health check FAILED"; cat server.log; exit 1
+      - name: Smoke test business endpoint
+        run: curl -fsS http://localhost:3000/users
