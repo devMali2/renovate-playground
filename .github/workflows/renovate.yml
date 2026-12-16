@@ -2,7 +2,9 @@ name: Renovate
 
 on:
   schedule:
-    - cron: '0 */2 * * *' # every 2 hours (playground); use daily/weekly for org repos
+    # Twice an hour while testing. Avoids minute 0, when GitHub may delay or drop scheduled runs.
+    # Use daily/weekly for org repos.
+    - cron: '17,47 * * * *'
   workflow_dispatch:
     inputs:
       dryRun:

@@ -21,7 +21,7 @@ The steps below follow the three points agreed with your manager.
 |---|---|
 | `renovate.json` | Cautious policy: no automerge; minor and patch updates grouped; majors and workflow-file updates need approval on the dashboard; skips releases newer than 3 days |
 | `.github/workflows/ci.yml` | Checks on every PR: install, lint, typecheck, test, build and audit. The required check is called `validate`. |
-| `.github/workflows/renovate.yml` | Runs Renovate in GitHub Actions every 2 hours, or on demand |
+| `.github/workflows/renovate.yml` | Runs Renovate in GitHub Actions at :17 and :47 past each hour (GitHub may start it late), or on demand |
 | `.github/workflows/deploy-dev.yml` | Merging to `main` triggers a simulated dev deploy, followed by a real API health check |
 | `.github/workflows/release-prod.yml` | Started by hand. Runs checks, then waits for your approval, then a simulated production deploy. |
 | `scripts/renovate-local.sh` | Runs Renovate from your Mac (local scan, dry run or real run) |
@@ -45,6 +45,7 @@ Go to GitHub → Settings → Developer settings → Personal access tokens.
   - Contents: read and write
   - Pull requests: read and write
   - Issues: read and write (for the Dependency Dashboard)
+  - Commit statuses: read and write (Renovate posts a `renovate/stability-days` pass or pending status for the `minimumReleaseAge` rule; without it, runs abort with "Repository has changed during renovation")
   - Workflows: read and write (only needed if you approve updates to GitHub Actions versions)
   - Dependabot alerts: read
   - Metadata: read
