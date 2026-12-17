@@ -1,86 +1,86 @@
 # Renovate Evaluation: Findings
 
-_Fill this in while working through the README. Anything marked "Expected" is a prediction; replace it with what you observed._
+**Tested on:** `devMali2/renovate-playground`, a public sample repo with no company code
+**Renovate:** version 45, open source, running in GitHub Actions
+**Dates:** 2026-12-16 to 2026-12-17
 
-**Repo tested:** `devMali2/renovate-playground` · **Renovate version:** 45.38.0 (self-hosted, open source) · **Date:** 2026-12-16 (in progress)
+## Summary
 
----
+Renovate works for our needs. It finds outdated and vulnerable packages, opens update PRs, and can merge small updates by itself once the tests pass. GitHub Actions handles testing, deployment and production approval, so most of the planned custom CLI is not needed.
+
+During the test, open security alerts fell from **18 (5 high) to 4 (none high)**.
+
+**Recommendation:** pilot on one organization repo, use Renovate's built-in dashboard, and do not build a custom one now.
+
+**Decisions needed from the manager:**
+1. May minor and patch updates merge automatically when CI passes? The original plan requires a developer to review every update.
+2. Should we self-host Renovate in GitHub Actions, or use the hosted Renovate app?
+3. Is Renovate's AGPL-3.0 licence acceptable for use as an unmodified tool?
+4. Which repo should be the pilot?
 
 ## 1. How Renovate works
 
-| What was checked | Expected | Observed |
+| What was checked | Result |
+|---|---|
+| Finds outdated packages | Yes |
+| Starts from a timer and opens PRs by itself | Yes: PRs #6, #7 and #8. The timer is often late (see below). |
+| Security fixes get their own PR | Yes: lodash (#2) and express (#1) |
+| Minor and patch updates are grouped into one PR | Yes: PR #3 (8 packages) |
+| Minor and patch updates merge by themselves after CI passes | Yes: PR #7, with no manual step |
+| Major updates get a PR but wait for a person | Yes: PRs #10 to #15 |
+| A breaking update is blocked | Yes: PR #6 (jest 30) failed CI and could not be merged |
+| A failed PR recovers once the cause is fixed | Yes: PR #6 passed after PR #3 updated ts-jest and a retry was requested |
+| A PR closed without merging stays closed | Yes: PR #8 (dotenv 18). Renovate then ignores **all** future 18.x releases unless the PR is renamed or recreated from the dashboard. |
+
+**Timer reliability:** the schedule asks for two runs an hour, but GitHub started only two in about 12 hours (00:37 and 06:38 UTC on 2026-12-17). Renovate now also runs after every merge. This suits daily or weekly updates, but not exact timing.
+
+## 2. What GitHub CI/CD already covers
+
+| Planned in the original document | Covered by | Custom CLI needed? |
 |---|---|---|
-| Local scan finds outdated dependencies | Yes: 15 npm packages and the Node version | Yes, 16 dependencies with updates |
-| Dependency Dashboard issue is created | Yes | Yes, issue #4 |
-| Minor and patch updates arrive as one grouped PR | Yes | Yes, PR #3 (8 packages) |
-| Security PR for lodash | Yes, labelled `security` | Yes, PR #2. Also one for express, PR #1. |
-| Major updates wait for approval on the dashboard | Yes | Yes, 10 updates (majors and workflow actions) listed as pending |
-| CI runs on Renovate PRs | Yes, with a PAT. No, with `GITHUB_TOKEN`. | Yes with a PAT, on PRs #1 to #3. `GITHUB_TOKEN` not tested. |
-| Merging is always done by hand (no automerge) | Yes | |
-| Other PRs are rebased after a merge | On the next Renovate run | |
-| A closed PR's version is ignored afterwards | Yes | |
-| Ticking a dashboard checkbox takes effect | On the next run only | Jest 30 ticked; waiting for a scheduled run |
-| Renovate starts on its own from the cron schedule | Yes | Not yet. With `0 */2 * * *`, the 14:00 and 16:00 UTC slots had not run by 17:20 UTC. Schedule moved to :17 and :47. |
-| Merging a Renovate PR triggers deploy and health check | Yes | Yes, after merging PR #2 (deploy is simulated, health check is real) |
+| `devauto repos` | Renovate's repository list (tested with one repo) | No |
+| `devauto deps scan` | Renovate and its dashboard | No |
+| `devauto deps review` | Renovate PRs with release notes | No |
+| `devauto deps validate` | CI on every PR, required before merging | No |
+| `devauto deploy --env dev` | Deploy workflow after each merge (simulated here) | No |
+| `devauto health --env dev` | Health check after the deploy (run against the real sample service) | No |
+| Release PR from development to main | Not tested; the sample repo has only `main` | To be decided |
+| Production approval | GitHub environment approval; the release waited until it was approved | No |
 
-Screenshots: dashboard issue, grouped PR, security PR, a failing PR blocked by branch protection.
+## 3. Dashboard and security
 
----
+**Dashboard:** Renovate keeps a "Dependency Dashboard" issue in the repo, listing open, waiting and closed updates. That is enough for one repo. A custom dashboard is only worth building for a single view across many repos, and it should be read-only.
 
-## 2. Which planned CLI steps GitHub CI/CD already covers
+### Permissions needed
 
-| Command planned in the original doc | Covered by | Custom CLI still needed? |
-|---|---|---|
-| `devauto repos` | Renovate's repo list / GitHub search | |
-| `devauto deps scan` | Renovate run plus Dependency Dashboard | |
-| `devauto deps review` | Renovate PRs (release notes and changelogs) | |
-| `devauto deps validate` | `ci.yml` as a required check | |
-| `devauto deploy --env dev` | Deploy workflow on merge (org: existing Serverless deploy) | |
-| `devauto health --env dev` | Health-check job after the deploy | |
-| Release PR from dev to main | Workflow, or opened by hand | |
-| Production approval | GitHub Environment `production` with required reviewers | |
-
-**Check for the org:**
-- [ ] Does the org's GitHub plan support required reviewers on environments for **private** repos?
-- [ ] Do the existing org CI pipelines run on `pull_request`, so they run on Renovate's PRs?
-
-**Conclusion:**
-
----
-
-## 3. Custom dashboard: is it needed, and what is the security cost?
-
-**Is the built-in Dependency Dashboard issue enough for one repo?** Yes / No, because:
-
-**Is a view across all repos needed?** Yes / No. Use case:
-
-### Permissions actually needed
-
-| Identity | Permission | Read / Write | Needed for |
+| Used by | Permission | Access | Why |
 |---|---|---|---|
-| Renovate bot | Contents | Write | Pushing update branches |
-| Renovate bot | Pull requests | Write | Opening and updating PRs |
-| Renovate bot | Issues | Write | Dependency Dashboard |
-| Renovate bot | Commit statuses | Write | Posting the `renovate/stability-days` pass or pending status for the `minimumReleaseAge` rule. Missing it made runs abort with "Repository has changed during renovation" (found in testing). |
-| Renovate bot | Workflows | Write | Only for updating GitHub Actions versions. Consider leaving this out. |
-| Renovate bot | Dependabot alerts | Read | Security PRs |
-| Custom dashboard | Metadata, PRs, Issues, Checks, Commit statuses, Actions, Dependabot alerts | **Read only** | Cross-repo view |
+| Renovate | Contents | Write | Push update branches and merge |
+| Renovate | Pull requests | Write | Open and update PRs |
+| Renovate | Issues | Write | Maintain the dashboard |
+| Renovate | Commit statuses | Write | Report the release-age check. Without it, runs stopped partway. |
+| Renovate | Dependabot alerts | Read | Create security PRs |
+| Renovate | Workflows | Write | Only to update GitHub Actions versions. It allows changes to CI, so leave it out if not needed. |
+| Custom dashboard, if built | Metadata, PRs, issues, checks, commit statuses, Actions, Dependabot alerts | Read only | Show status across repos |
 
-### Scheduling
-GitHub's cron is best-effort: runs can start late or be skipped, especially on the hour. That is acceptable for daily or weekly dependency updates, but not for time-critical jobs. Use an off-peak minute.
+### Security rules for the organization
+- **Use an organization-owned GitHub App, not a personal token.** Its tokens are short-lived and are not tied to one employee.
+- **Keep AWS and deploy secrets out of PR checks.** A malicious package could run code during CI and read them.
+- **Keep the 3-day wait on new releases.** It lowers the risk of installing a compromised version.
+- **Require a second person for production.** In this test the same person started and approved the release. Turn on "Prevent self-review".
+- **Automatic merging relies on good tests.** Enable it only on repos with solid CI coverage.
+- **Never expose tokens in a browser or in code.**
+- **Do not run Dependabot version updates alongside Renovate.** Keep Dependabot alerts on.
 
-### Security considerations for the org rollout
-- **Identity:** use a GitHub App owned by the org, not a personal token. App tokens are short-lived, have narrow permissions, aren't tied to one employee, and are recorded in the audit log.
-- **Dashboard is read-only:** merging and approving stay in GitHub, so branch protection always applies.
-- **Tokens:** a small backend holds them, never the browser. The dashboard binds to `localhost` only. Keep tokens in environment variables or the Keychain, never in code.
-- **Install scripts:** Renovate branches live inside the repo, so PR CI can read repo secrets.
-  - Keep deploy and AWS secrets in protected environments only.
-  - Keep `minimumReleaseAge` on.
-- **Workflow-file updates:** the `workflow` permission lets the bot change CI itself. Grant it only if needed, and keep these updates behind dashboard approval.
-- **Private registries:** use Renovate `hostRules` with encrypted secrets.
-- **Licence:** Renovate is AGPL-3.0. Using it unmodified is fine, but get org sign-off.
-- **Dependabot:** don't run overlapping Dependabot version updates; keep Dependabot alerts on.
+## Not tested
+- Real AWS or Serverless deployment
+- Private repos and private npm packages
+- A GitHub App token (a personal token was used)
+- Automatic merging of a security PR (both were merged by hand before automatic merging was turned on)
+- Several repos at once
 
----
-
-## Recommendation for the org pilot
+## Before the pilot
+- [ ] Get the four decisions above
+- [ ] Confirm the organization's GitHub plan supports branch protection and required reviewers on private repos
+- [ ] Confirm the pilot repo's CI runs on pull requests and covers lint, tests and build
+- [ ] Create the GitHub App with the permissions listed above
