@@ -19,9 +19,9 @@ The steps below follow the three points agreed with your manager.
 
 | File | Purpose |
 |---|---|
-| `renovate.json` | Cautious policy: no automerge; minor and patch updates grouped; majors and workflow-file updates need approval on the dashboard; skips releases newer than 3 days |
+| `renovate.json` | Update policy: minor and patch updates are grouped and merge automatically once `validate` passes; majors get a PR that a person merges; workflow-file updates need approval on the dashboard; skips releases newer than 3 days |
 | `.github/workflows/ci.yml` | Checks on every PR: install, lint, typecheck, test, build and audit. The required check is called `validate`. |
-| `.github/workflows/renovate.yml` | Runs Renovate in GitHub Actions at :17 and :47 past each hour (GitHub may start it late), or on demand |
+| `.github/workflows/renovate.yml` | Runs Renovate in GitHub Actions after every merge to `main`, at :17 and :47 past each hour (GitHub may start it late), or on demand |
 | `.github/workflows/deploy-dev.yml` | Merging to `main` triggers a simulated dev deploy, followed by a real API health check |
 | `.github/workflows/release-prod.yml` | Started by hand. Runs checks, then waits for your approval, then a simulated production deploy. |
 | `scripts/renovate-local.sh` | Runs Renovate from your Mac (local scan, dry run or real run) |
@@ -73,13 +73,14 @@ What to expect:
 - A **"Dependency Dashboard"** issue.
 - One grouped PR, **"Update non-major dependencies"**.
 - A security PR for lodash, labelled `security`.
-- Major updates are **not** created yet. They wait on the dashboard for approval.
+- A separate PR for each major update. A person reviews and merges these.
+- GitHub Actions version updates are **not** created. They wait on the dashboard for approval.
 
 ### Step 5. Review the PR workflow
 For each PR, check:
 - the description (release notes and changelogs),
 - that CI runs on it,
-- that you have to merge it yourself.
+- who merges it: minor and patch PRs merge themselves when `validate` passes; majors wait for you.
 
 Then try each of these:
 - **Merge one PR, then run Renovate again.** The remaining PRs get rebased.
@@ -89,7 +90,7 @@ Then try each of these:
 
 ### Step 6. Use the Dependency Dashboard
 Open the *Dependency Dashboard* issue.
-- Tick a major update, for example `jest 30`, under "Pending Approval".
+- Tick a workflow update, for example `actions/checkout`, under "Pending Approval".
 - Run Renovate again. The PR is now created.
 
 With self-hosted Renovate, a ticked checkbox only takes effect **on the next run**. After ticking, use *Run workflow*.
