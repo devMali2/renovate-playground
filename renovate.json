@@ -1,10 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
-  "dependencyDashboard": true,
-  "dependencyDashboardTitle": "Dependency Dashboard",
+  "dependencyDashboard": { "enabled": true, "title": "Dependency Dashboard" },
   "labels": ["dependencies"],
-  "prConcurrentLimit": 5,
+  "prConcurrentLimit": 10,
   "prHourlyLimit": 0,
   "minimumReleaseAge": "3 days",
   "packageRules": [
@@ -15,9 +14,16 @@
       "groupName": "non-major dependencies"
     },
     {
-      "description": "Major updates are only created after approval on the Dependency Dashboard",
+      "description": "Merge minor and patch npm updates automatically once the required checks pass (not 0.x, where minor versions can break)",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchCurrentVersion": "!/^0/",
+      "automerge": true
+    },
+    {
+      "description": "Major updates get a PR automatically, but a person must review and merge it",
       "matchUpdateTypes": ["major"],
-      "dependencyDashboardApproval": true,
+      "automerge": false,
       "labels": ["dependencies", "major"]
     },
     {

@@ -8,7 +8,7 @@
 #   2. enable Dependabot *alerts* (Renovate reads them for security PRs; Dependabot *updates* stay off)
 #   3. create labels used by renovate.json
 #   4. create environments: development (no gate) and production (you must approve)
-#   5. protect main: PR required + the CI "validate" check must pass
+#   5. protect main: PR required + the CI "validate" check must pass; allow auto-merge
 #   6. ask you to paste RENOVATE_TOKEN into the repo secret (input is hidden, never written to disk)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -52,6 +52,9 @@ gh api -X PUT "repos/$REPO/branches/main/protection" --input - >/dev/null <<'JSO
   "restrictions": null
 }
 JSON
+
+# Lets GitHub merge minor/patch PRs by itself once "validate" passes
+gh repo edit "$REPO" --enable-auto-merge
 
 echo "==> 6. RENOVATE_TOKEN secret"
 echo "Create a token first (see README, 'Create the token'). Paste it below; input is hidden."

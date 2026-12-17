@@ -5,6 +5,9 @@ on:
     # Twice an hour while testing. Avoids minute 0, when GitHub may delay or drop scheduled runs.
     # Use daily/weekly for org repos.
     - cron: '17,47 * * * *'
+  # Also run after every merge, so remaining PRs are refreshed without waiting for the timer.
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       dryRun:
