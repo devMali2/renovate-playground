@@ -72,6 +72,80 @@ During the test, open security alerts fell from **18 (5 high) to 4 (none high)**
 - **Never expose tokens in a browser or in code.**
 - **Do not run Dependabot version updates alongside Renovate.** Keep Dependabot alerts on.
 
+## 4. Managing Renovate rules
+
+### Where rules live
+
+| Level | Location | Use |
+|---|---|---|
+| Organization-wide | A central repo, e.g. `renovate-config`, containing `default.json` | Rules every repo follows: schedule, grouping, security |
+| Per repo | `renovate.json` in each repo | Exceptions for that repo |
+| Runner | The workflow in the `renovate-runner` repo | Which repos to process; credentials for private registries |
+
+Each repo inherits the shared rules with one line and can override them:
+
+```json
+{ "extends": ["local>your-org/renovate-config"] }
+```
+
+### How rules are changed
+- Edit the rules file through a pull request, so every change is reviewed and recorded.
+- Optionally validate before merging: `npx renovate-config-validator renovate.json`.
+- Changes apply on Renovate's next run.
+- If a rule is invalid, Renovate opens an issue in the repo describing the error instead of guessing.
+
+### Rules that can be configured
+
+| Area | Examples | Options |
+|---|---|---|
+| Which packages | Never update `aws-sdk`; skip example folders | `ignoreDeps`, `ignorePaths` |
+| Which versions | Keep TypeScript below 6; treat major, minor and patch differently | `allowedVersions`, `matchUpdateTypes` |
+| Grouping | All NestJS packages in one PR; all minor and patch updates in one PR | `groupName` |
+| Timing | Monday mornings only; AWS SDK monthly; security fixes immediately | `schedule`, `timezone` |
+| Safety limits | Wait 3 days after a release; at most 5 open PRs | `minimumReleaseAge`, `prConcurrentLimit` |
+| Approval | Major updates need a dashboard tick | `dependencyDashboardApproval` |
+| Automatic merging | Merge dev-only patch updates once checks pass | `automerge` |
+| Target branch | Open PRs against `development` instead of `main` | `baseBranchPatterns` |
+| PR details | Labels, reviewers, commit message style | `labels`, `reviewers`, `semanticCommits` |
+| Security | Labels and timing for security PRs | `vulnerabilityAlerts` |
+| Lockfile refresh | Refresh the lockfile weekly to pick up indirect fixes | `lockFileMaintenance` |
+| Private packages | Credentials for a private npm registry | `hostRules` (set in the runner) |
+
+A rule can target a subset of dependencies with matchers such as `matchPackageNames`, `matchUpdateTypes`, `matchDepTypes` (e.g. dev dependencies only) and `matchManagers` (e.g. npm only).
+
+### Example: proposed starting rules for the organization
+
+```json
+{
+  "extends": ["config:recommended"],
+  "baseBranchPatterns": ["development"],
+  "timezone": "Asia/Kolkata",
+  "schedule": ["before 6am on monday"],
+  "minimumReleaseAge": "3 days",
+  "prConcurrentLimit": 5,
+  "labels": ["dependencies"],
+  "reviewers": ["team:backend"],
+  "packageRules": [
+    { "matchUpdateTypes": ["minor", "patch"], "groupName": "non-major dependencies" },
+    { "matchUpdateTypes": ["major"], "dependencyDashboardApproval": true },
+    { "matchPackageNames": ["@nestjs/**"], "groupName": "NestJS" },
+    { "matchPackageNames": ["typescript"], "allowedVersions": "<6" }
+  ],
+  "vulnerabilityAlerts": { "labels": ["security"], "schedule": [] }
+}
+```
+
+In plain terms:
+- PRs target `development`.
+- Updates arrive on Monday mornings (India time), with at most 5 PRs open at once.
+- Minor and patch updates come in one PR; NestJS updates come together.
+- Major updates wait for approval, and TypeScript stays on version 5.
+- Security fixes arrive immediately, whatever the schedule.
+
+`team:backend` is a placeholder for the real GitHub team. Start the pilot with a few rules (schedule, grouping, major approval, release-age wait) and add more as the team asks.
+
+**Tested status:** grouping, major approval, automatic merging, release-age wait, PR limit and labels were used in this test. The other options passed Renovate's config validator (strict mode, version 45) but have not been run.
+
 ## Not tested
 - Real AWS or Serverless deployment
 - Private repos and private npm packages
