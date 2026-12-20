@@ -33,6 +33,7 @@
       "labels": ["dependencies", "ci"]
     }
   ],
+  "osvVulnerabilityAlerts": true,
   "vulnerabilityAlerts": {
     "enabled": true,
     "labels": ["dependencies", "security"]
